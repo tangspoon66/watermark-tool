@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>水印批量生成</title>
+<style>
+  :root{
+    --bg:#f5f5f7; --card:#fff; --ink:#1d1d1f; --ink2:#6e6e73; --line:#e3e3e8;
+    --blue:#0a84ff; --blue-d:#0069d9; --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased; padding:26px 24px 90px;
+  }
+  .page{max-width:1000px;margin:0 auto}
+  header{margin-bottom:18px}
+  h1{font-size:25px;font-weight:600;margin:0 0 4px;letter-spacing:.2px}
+  .sub{margin:0;color:var(--ink2);font-size:13px}
+  .card{background:var(--card);border-radius:var(--radius);padding:16px 20px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.04)}
+
+  .setup{display:flex;flex-direction:column;gap:12px}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+  .row .lab{width:88px;flex:none;font-size:12px;color:var(--ink2)}
+  input[type=number],input.path,input[type=date]{
+    font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);
+  }
+  input.path{flex:1;min-width:220px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;color:#333}
+  input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(10,132,255,.15)}
+  input[type=range]{flex:1;min-width:120px;accent-color:var(--blue)}
+  .chk{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);white-space:nowrap}
+  .chk input{accent-color:var(--blue)}
+  button{font:inherit;cursor:pointer;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:6px 12px;transition:.15s;white-space:nowrap}
+  button:hover{background:#fafafa;border-color:#d0d0d6}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:500;padding:10px 22px}
+  button.primary:hover{background:var(--blue-d);border-color:var(--blue-d)}
+  button.primary:disabled{opacity:.4;cursor:default}
+  button.ghost{background:transparent}
+  .hint{font-size:12px;color:var(--ink2)}
+  .hint.ok{color:#1a8f3c}
+  .hint.warn{color:#c07a00}
+
+  /* 日期页签 */
+  .tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:18px 0 12px}
+  .tab{
+    display:inline-flex;align-items:center;gap:8px;border-radius:11px;padding:7px 10px 7px 14px;
+    background:#fff;border:1px solid var(--line);font-size:13px;font-weight:500;cursor:pointer;
+    box-shadow:0 1px 2px rgba(0,0,0,.03);transition:.15s;color:var(--ink);
+  }
+  .tab:hover{border-color:#cfcfd6}
+  .tab.active{background:#1d1d1f;border-color:#1d1d1f;color:#fff}
+  .tab .wk{font-weight:400;opacity:.65;font-size:12px}
+  .tab .num{font-variant-numeric:tabular-nums}
+  .tab .x{
+    width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+    font-size:13px;line-height:1;opacity:.45;
+  }
+  .tab:hover .x{opacity:.9}
+  .tab .x:hover{background:rgba(0,0,0,.10)}
+  .tab.active .x:hover{background:rgba(255,255,255,.22)}
+  .tab.add{color:var(--blue);border-style:dashed;padding:7px 14px;font-weight:500}
+  .tab.add:hover{background:#f2f8ff}
+
+  /* 当天面板 */
+  .daypanel{background:#fff;border-radius:var(--radius);padding:16px 20px 18px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.04)}
+  .dayhead{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .dayhead .lab{font-size:12px;color:var(--ink2)}
+  .dayhead .sum{margin-left:auto;font-size:12px;color:var(--ink2)}
+  .dayhead .sum b{color:var(--ink);font-weight:600}
+
+  .slots{display:grid;grid-template-columns:repeat(6,1fr);gap:9px}
+  .slot{border:1px solid var(--line);border-radius:12px;padding:10px 8px 8px;text-align:center;transition:.15s}
+  .slot.has{border-color:rgba(10,132,255,.45);background:#f7fbff}
+  .slot .t{font-size:12.5px;font-weight:600;white-space:nowrap}
+  .slot .t{display:flex;align-items:center;justify-content:center;gap:0}
+  .slot .t input.n{
+    width:23px;padding:1px 0;border:1px solid #d5d5de;border-radius:6px;background:#fff;
+    font:inherit;font-weight:600;font-size:12px;text-align:center;color:var(--blue);cursor:pointer;
+    -moz-appearance:textfield;
+  }
+  .slot .t input.n::-webkit-outer-spin-button,.slot .t input.n::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .slot .t input.n:hover{border-color:var(--blue);background:#f5faff}
+  .slot .t input.n:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(10,132,255,.15);background:#fff}
+  .slot .t .c{font-size:12px;color:var(--ink2);margin:0 1px}
+  .slot .t .dash{font-size:12px;color:var(--ink2);margin:0 4px}
+  .slot.bad{border-color:#ffb4a6;background:#fff6f4}
+  .slot.bad .t input.n{color:#d33;border-color:#ffc9bd}
+  .slothint{margin-top:9px;font-size:11.5px;color:var(--ink2)}
+  .slothint b{color:var(--blue);font-weight:600}
+  .stepper{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:7px}
+  .stepper button{width:23px;height:23px;padding:0;border-radius:7px;line-height:1;font-size:14px;color:var(--ink2);border:none;background:#f1f1f4}
+  .stepper button:hover{background:#e6e6ea}
+  .stepper input{width:34px;text-align:center;border:none;background:transparent;font:inherit;font-weight:600;font-size:14px;padding:0}
+  .stepper input:focus{box-shadow:none}
+
+  .notice{display:none;align-items:flex-start;gap:9px;background:#fff8e6;border:1px solid #ffe2a8;color:#8a5a00;
+          border-radius:12px;padding:10px 14px;font-size:13px;margin:14px 0 0}
+  .notice.on{display:flex}
+  .notice b{font-weight:600}
+
+  .actions{display:flex;align-items:center;gap:12px;margin:16px 0 18px}
+  .actions .spacer{flex:1}
+  #summary{font-size:13px;color:var(--ink2)}
+  #summary b{color:var(--ink);font-weight:600}
+
+  .previewcard{display:flex;gap:18px;align-items:flex-start}
+  .pvbox{width:260px;flex:none;background:#f0f0f3;border-radius:12px;overflow:hidden;min-height:120px;display:flex;align-items:center;justify-content:center}
+  .pvbox canvas{display:block;width:100%;height:auto}
+  .pvbox .ph{font-size:12px;color:#9a9aa0;padding:40px 10px;text-align:center}
+  .pvmeta{font-size:12px;color:var(--ink2);line-height:1.9}
+  .pvmeta b{color:var(--ink)}
+
+  #bar{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.94);backdrop-filter:saturate(180%) blur(12px);border-top:1px solid var(--line);padding:11px 24px;display:none}
+  #bar.on{display:block}
+  .bar-in{max-width:1000px;margin:0 auto;display:flex;align-items:center;gap:14px}
+  .track{flex:1;height:6px;background:#e6e6ea;border-radius:3px;overflow:hidden}
+  .fill{height:100%;width:0;background:var(--blue);border-radius:3px;transition:width .2s}
+  #barText{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums;min-width:110px}
+
+  #toast{position:fixed;left:50%;bottom:76px;transform:translate(-50%,10px);background:#1d1d1f;color:#fff;
+         padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;max-width:80vw}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+
+  #blocker{position:fixed;inset:0;background:rgba(245,245,247,.98);display:none;align-items:center;justify-content:center;padding:30px;z-index:50}
+  #blocker.on{display:flex}
+  .blocker-card{max-width:520px;background:#fff;border-radius:18px;padding:26px 28px;box-shadow:0 10px 40px rgba(0,0,0,.12)}
+  .blocker-card h2{font-size:18px;margin:0 0 10px}
+  .blocker-card p{font-size:13.5px;color:#444;margin:0 0 10px;line-height:1.7}
+  .blocker-card code{background:#f2f2f5;border-radius:5px;padding:1px 6px;font-size:12.5px}
+
+  @media (max-width:820px){
+    .slots{grid-template-columns:repeat(3,1fr)}
+    .previewcard{flex-direction:column}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>水印批量生成</h1>
+    <p class="sub">按样图版式自动加水印、保持原分辨率；可以一次出好几天，每天单独填每个时段的张数。</p>
+  </header>
+
+  <section class="card setup">
+    <div class="row">
+      <span class="lab">照片文件夹</span>
+      <input type="text" class="path" id="inPath" spellcheck="false">
+      <button class="pick" data-target="inPath">选择文件夹</button>
+      <button id="pickFiles" title="按住 Command 可以选多张">选照片…（可多选）</button>
+      <button id="rescan">重新扫描</button>
+      <span class="hint" id="scanInfo">检测中…</span>
+    </div>
+    <div class="row">
+      <span class="lab">输出文件夹</span>
+      <input type="text" class="path" id="outPath" spellcheck="false">
+      <button class="pick" data-target="outPath">选择…</button>
+      <span class="hint" id="outInfo">每天一个子文件夹</span>
+    </div>
+    <div class="row">
+      <span class="lab">原图处理完</span>
+      <input type="text" class="path" id="donePath" spellcheck="false">
+      <button class="pick" data-target="donePath">选择…</button>
+      <label class="chk"><input type="checkbox" id="doMove" checked> 生成后把用过的原图移到这里</label>
+    </div>
+    <div class="row">
+      <span class="lab" title="只柔化右下角的「水印相机」">右下角柔化</span>
+      <input type="range" id="blur" min="0" max="4" step="0.1" value="1.4">
+      <span class="hint" id="blurVal" style="width:28px;text-align:right">1.4</span>
+    </div>
+  </section>
+
+  <div class="tabs" id="tabs"></div>
+
+  <section class="daypanel">
+    <div class="dayhead">
+      <span class="lab">日期</span>
+      <input type="date" id="dayDate">
+      <span class="hint" id="dayWeek"></span>
+      <span class="sum" id="daySum"></span>
+    </div>
+    <div class="slots" id="slots"></div>
+    <div class="slothint">时段可改：卡片上四个<b>蓝色数字</b>（时:分 – 时:分）都能直接改，默认 10:00 – 11:00</div>
+  </section>
+
+  <div class="notice" id="notice"><span>⚠️</span><div id="noticeText"></div></div>
+
+  <section class="actions">
+    <div id="summary"></div>
+    <div class="spacer"></div>
+    <button id="reshuffle" class="ghost">重新随机</button>
+    <button id="generate" class="primary">开始生成</button>
+  </section>
+
+  <section class="card previewcard">
+    <div class="pvbox" id="pvbox"><div class="ph">这里显示选中那天的第一张预览</div></div>
+    <div class="pvmeta" id="pvmeta"></div>
+  </section>
+</div>
+
+<div id="bar">
+  <div class="bar-in">
+    <div id="barText">准备中…</div>
+    <div class="track"><div class="fill" id="fill"></div></div>
+  </div>
+</div>
+
+<div id="blocker">
+  <div class="blocker-card">
+    <h2>请用「启动」方式打开</h2>
+    <p>这个页面需要本地服务才能读取和写入文件夹。</p>
+    <p>回到 <code>水印工具</code> 文件夹，双击 <code>启动.command</code>，会自动打开正确的页面。</p>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* 水印渲染核心：按样图 1440x1080 版式等比还原 */
+(function (global) {
+  const BASE_W = 1440;
+
+  const C = {
+    time: { inkH: 105.5, cx: 722, inkBottom: 864.5 },
+    date: { baseline: 957, xDate: 313, xWeek: 532, xLoc: 709, inkH: 36 },
+    pin: { cx: 680, cy: 933.4, r: 12.2, needleBottom: 963, needleW: 7.0 },
+    corner: { inkH: 34, inkRight: 1406, inkBottom: 1045, alpha: 0.84, tracking: 1.3, blur: 1.4 },
+    shadow: { blur: 13, oy: 3, alpha: 0.33 },
+    blur: 0.0,
+    location: '深圳市·深圳科学技术馆',
+    cornerText: '水印相机',
+  };
+
+  const PIN_PNG = "data:image/png;base64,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";
+
+  const F_TIME = '"Helvetica Neue", HelveticaNeue, Helvetica, Arial, sans-serif';
+  const F_CN = '"PingFang SC", "Hiragino Sans GB", "Heiti SC", sans-serif';
+
+  function measure(ctx, text) {
+    const m = ctx.measureText(text);
+    return {
+      left: m.actualBoundingBoxLeft,
+      right: m.actualBoundingBoxRight,
+      asc: m.actualBoundingBoxAscent,
+      desc: m.actualBoundingBoxDescent,
+    };
+  }
+
+  function fitSize(ctx, text, targetH) {
+    const probe = 200;
+    ctx.font = ctx.font.replace(/(\d+(?:\.\d+)?)px/, probe + 'px');
+    const m = measure(ctx, text);
+    const h = m.asc + m.desc;
+    const size = (probe * targetH) / h;
+    ctx.font = ctx.font.replace(/(\d+(?:\.\d+)?)px/, size.toFixed(2) + 'px');
+    return size;
+  }
+
+  function fillInkLeft(ctx, text, inkX, baselineY) {
+    const m = measure(ctx, text);
+    ctx.fillText(text, inkX + m.left, baselineY);
+    return m;
+  }
+
+  function fillInkCenter(ctx, text, centerX, inkBottom) {
+    const m = measure(ctx, text);
+    ctx.fillText(text, centerX - (m.right - m.left) / 2, inkBottom - m.desc);
+    return m;
+  }
+
+  // 定位针：直接用样图里那颗（29x47 的贴图）
+  const PIN_W = 29, PIN_H = 47, PIN_X = 667, PIN_Y = 919;
+  const pinImg = new Image();
+  const pinReady = new Promise((res) => {
+    pinImg.onload = () => res(true);
+    pinImg.onerror = () => res(false);
+  });
+  pinImg.src = PIN_PNG;
+
+  function drawPinEmoji(ctx, W, H, s){
+    if (!pinImg.complete || !pinImg.naturalWidth) return;
+    const sy = H / 1080;
+    const X = (x) => W / 2 + (x - 720) * s;
+    // 竖图或比 4:3 更瘦的画面上 s < sy。针的宽高一直按 s 缩放，
+    // 若纵坐标再用 y * sy，针会悬在日期行上方、和文字错开。
+    // 改为相对日期基线、用与字号相同的 s 计算垂直偏移；
+    // 4:3 及更宽的横图里 s === sy，结果与原来一致。
+    const pinY = C.date.baseline * sy + (PIN_Y - C.date.baseline) * s;
+    ctx.save();
+    ctx.drawImage(pinImg, X(PIN_X), pinY, PIN_W * s, PIN_H * s);
+    ctx.restore();
+  }
+
+  function paint(ctx, W, H, opts) {
+    const s = Math.min(W, (H * 4) / 3) / BASE_W;
+    const sy = H / 1080;
+    const X = (x) => W / 2 + (x - 720) * s;
+    const Y = (y) => y * sy;
+
+    const time = opts.time || '16:04';
+    const date = opts.date || '2026.11.04';
+    const weekday = opts.weekday || '星期三';
+    const location = opts.location || C.location;
+
+    ctx.save();
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+
+    const sh = C.shadow;
+    ctx.shadowColor = 'rgba(0,0,0,' + sh.alpha + ')';
+    ctx.shadowBlur = sh.blur * s;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = sh.oy * s;
+
+    ctx.font = '300 200px ' + F_TIME;
+    fitSize(ctx, time, C.time.inkH * s);
+    fillInkCenter(ctx, time, X(C.time.cx), Y(C.time.inkBottom));
+
+    ctx.font = '600 200px ' + F_CN;
+    fitSize(ctx, '深', C.date.inkH * s);
+    const by = Y(C.date.baseline);
+    fillInkLeft(ctx, date, X(C.date.xDate), by);
+    fillInkLeft(ctx, weekday, X(C.date.xWeek), by);
+    fillInkLeft(ctx, location, X(C.date.xLoc), by);
+
+    drawPinEmoji(ctx, W, H, s);
+
+    ctx.restore();
+  }
+
+  // 右下角「水印相机」单独画，方便单独柔化
+  function paintCorner(ctx, W, H, opts) {
+    const s = Math.min(W, (H * 4) / 3) / BASE_W;
+    const sy = H / 1080;
+    const Y = (y) => y * sy;
+
+    ctx.save();
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.globalAlpha = C.corner.alpha;
+    ctx.font = '400 200px ' + F_CN;
+    fitSize(ctx, C.cornerText, C.corner.inkH * s);
+    ctx.letterSpacing = (C.corner.tracking * s).toFixed(2) + 'px';
+    const m = measure(ctx, C.cornerText);
+    ctx.fillText(
+      C.cornerText,
+      W - 34 * s - (m.right - m.left),
+      Y(C.corner.inkBottom) - m.desc
+    );
+    ctx.letterSpacing = '0px';
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  function drawWatermark(ctx, W, H, opts) {
+    opts = opts || {};
+    const s = Math.min(W, (H * 4) / 3) / BASE_W;
+    const mainBlur = (opts.blur != null ? opts.blur : C.blur) * s;
+    const cornerBlur = (opts.cornerBlur != null ? opts.cornerBlur : C.corner.blur) * s;
+
+    // 1) 时间 / 日期 / 定位针：保持清晰
+    const y0 = Math.round(H * 0.6);
+    const bandH = H - y0;
+    if (bandH > 0) {
+      const off = document.createElement('canvas');
+      off.width = W;
+      off.height = bandH;
+      const o = off.getContext('2d');
+      o.translate(0, -y0);
+      paint(o, W, H, opts);
+      ctx.save();
+      if (mainBlur > 0.05 && typeof ctx.filter === 'string') {
+        ctx.filter = 'blur(' + mainBlur.toFixed(2) + 'px)';
+      }
+      ctx.drawImage(off, 0, y0);
+      ctx.restore();
+    }
+
+    // 2) 右下角：按样图那样偏软
+    const stripH = Math.ceil(120 * s);
+    const y1 = H - stripH;
+    if (y1 > 0) {
+      const off2 = document.createElement('canvas');
+      off2.width = W;
+      off2.height = stripH;
+      const o2 = off2.getContext('2d');
+      o2.translate(0, -y1);
+      paintCorner(o2, W, H, opts);
+      ctx.save();
+      if (cornerBlur > 0.05 && typeof ctx.filter === 'string') {
+        ctx.filter = 'blur(' + cornerBlur.toFixed(2) + 'px)';
+      }
+      ctx.drawImage(off2, 0, y1);
+      ctx.restore();
+    }
+  }
+
+  const WEEK = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+  function pad2(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  function formatDate(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    return { date: y + '.' + pad2(m) + '.' + pad2(d), weekday: WEEK[dt.getDay()] };
+  }
+
+  global.WM = { drawWatermark, formatDate, C, pad2, WEEK, pinReady };
+})(window);
+
+</script>
+<script>
+(function(){
+  const SLOT_DEFS = [10,11,12,13,14,15];
+  const WEEK = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+  const $ = id => document.getElementById(id);
+  const pad = n => String(n).padStart(2,'0');
+  const enc = encodeURIComponent;
+
+  const state = {
+    days: [],        // {date:'2026-11-03', counts:[0,0,0,0,0,0]}
+    slots: Array.from({length:6}, (_,i)=>({ sh:10+i, sm:0, eh:11+i, em:0 })),
+    active: 0,
+    photos: [],
+    picked: [],
+    items: [],
+    inDir: '',
+    outDir: '',
+    doneDir: '',
+    blur: 1.4,
+    busy: false
+  };
+
+  function todayISO(){
+    const d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+  }
+
+  function isoOf(dateStr){ return dateStr.replace(/-/g, ''); }
+
+  function weekdayOf(iso){
+    if (!iso) return '';
+    const [y,m,d] = iso.split('-').map(Number);
+    return WEEK[new Date(y, m-1, d).getDay()];
+  }
+
+  function tabLabel(day){
+    if (!day.date) return { num: '新日期', wk: '' };
+    const [,m,d] = day.date.split('-');
+    return { num: m + '/' + d, wk: weekdayOf(day.date).replace('星期','周') };
+  }
+
+  // ---------- 接口 ----------
+  async function api(path, opts){
+    const res = await fetch(path, opts);
+    let data = null;
+    try { data = await res.json(); } catch(e){}
+    if (!res.ok) throw new Error((data && data.error) || ('HTTP ' + res.status));
+    return data;
+  }
+
+  async function boot(){
+    let cfg;
+    try { cfg = await api('/api/config'); }
+    catch(e){ $('blocker').classList.add('on'); return; }
+    state.inDir = cfg["in"] || '';
+    state.outDir = cfg.out || '';
+    $('inPath').value = state.inDir;
+    $('outPath').value = state.outDir;
+    state.doneDir = cfg.done || (state.inDir.replace(/\/原\/?$/, '') + '/已用');
+    $('donePath').value = state.doneDir;
+
+    if (typeof cfg.blur === 'number') state.blur = cfg.blur;
+    $('blur').value = state.blur;
+    $('blurVal').textContent = (+state.blur).toFixed(1);
+
+    if (!state.days.length){
+      state.days = [{ date: todayISO(), counts: new Array(6).fill(0) }];
+      state.active = 0;
+    }
+    renderAll();
+    await scan();
+  }
+
+  let prefTimer = null;
+  async function savePrefs(immediate){
+    clearTimeout(prefTimer);
+    const run = () => fetch('/api/prefs', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        'in': $('inPath').value.trim(),
+        'out': $('outPath').value.trim(),
+        'done': $('donePath').value.trim(),
+        blur: state.blur
+      })
+    }).catch(() => {});
+    if (immediate) return run();
+    prefTimer = setTimeout(run, 400);
+  }
+
+  async function pickPhotos(){
+    try{
+      const r = await api('/api/pick?start=' + enc($('inPath').value.trim()) + '&kind=files');
+      if (!r.ok || !r.paths || !r.paths.length) return;
+      const paths = r.paths.filter(p => /\.(jpe?g|png|webp)$/i.test(p));
+      if (!paths.length){ toast('选中的不是图片'); return; }
+      state.picked = paths;
+      const dir = paths[0].replace(/\/[^\/]+$/, '');
+      state.inDir = dir;
+      $('inPath').value = dir;
+      state.photos = paths.map(p => ({
+        name: p.split('/').pop(),
+        path: p,
+        url: '/file?path=' + enc(p)
+      }));
+      $('scanInfo').textContent = '已选 ' + state.photos.length + ' 张（手动挑选）';
+      $('scanInfo').className = 'hint ok';
+      savePrefs();
+      allocate();
+    }catch(e){
+      toast('选择照片失败：' + e.message);
+    }
+  }
+
+  async function pickFolder(targetId, kind){
+    const cur = $(targetId).value.trim();
+    try{
+      const r = await api('/api/pick?start=' + enc(cur) + '&kind=' + (kind || 'dir'));
+      if (!r.ok || !r.path) return;
+      $(targetId).value = r.path;
+      if (targetId === 'inPath') await scan();
+      else await savePrefs(true);
+    }catch(e){
+      toast('选择文件夹失败：' + e.message);
+    }
+  }
+
+  async function scan(){
+    state.picked = [];
+    const dir = $('inPath').value.trim();
+    state.inDir = dir;
+    $('scanInfo').textContent = '检测中…';
+    $('scanInfo').className = 'hint';
+    state.photos = [];
+    try{
+      const res = await api('/api/scan?dir=' + enc(dir));
+      if (!res.ok){
+        $('scanInfo').textContent = res.error || '读不到这个文件夹';
+        $('scanInfo').className = 'hint warn';
+      } else {
+        state.photos = res.files.map(n => ({
+          name: n,
+          path: dir + '/' + n,
+          url: '/img?dir=' + enc(dir) + '&name=' + enc(n)
+        }));
+        $('scanInfo').textContent = '检测到 ' + state.photos.length + ' 张照片';
+        $('scanInfo').className = state.photos.length ? 'hint ok' : 'hint warn';
+      }
+    }catch(e){
+      $('scanInfo').textContent = '读取失败：' + e.message;
+      $('scanInfo').className = 'hint warn';
+    }
+    allocate();
+  }
+
+  function isoOfDay(d){
+    return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+  }
+
+  // 新加的一天：默认今天；今天已被占用就往前推一天，避免撞日期
+  function nextFreeDate(){
+    const used = new Set(state.days.map(d => d.date).filter(Boolean));
+    const d = new Date();
+    for (let i = 0; i < 400; i++){
+      const iso = isoOfDay(d);
+      if (!used.has(iso)) return iso;
+      d.setDate(d.getDate() - 1);
+    }
+    return isoOfDay(new Date());
+  }
+
+  // ---------- 日期页签 ----------
+  function renderTabs(){
+    const box = $('tabs');
+    box.innerHTML = '';
+    state.days.forEach((day, i) => {
+      const lb = tabLabel(day);
+      const el = document.createElement('div');
+      el.className = 'tab' + (i === state.active ? ' active' : '');
+      el.innerHTML = '<span class="num">' + lb.num + '</span>' +
+                     (lb.wk ? '<span class="wk">' + lb.wk + '</span>' : '') +
+                     '<span class="x" title="删除这一天">×</span>';
+      el.addEventListener('click', (ev) => {
+        if (ev.target.classList.contains('x')){
+          if (state.days.length === 1){ toast('至少要留一天'); return; }
+          state.days.splice(i, 1);
+          state.active = Math.min(state.active, state.days.length - 1);
+          renderAll();
+          allocate();
+          return;
+        }
+        state.active = i;
+        renderAll();
+      });
+      box.appendChild(el);
+    });
+
+    const add = document.createElement('div');
+    add.className = 'tab add';
+    add.textContent = '＋ 添加一天';
+    add.addEventListener('click', () => {
+      state.days.push({ date: nextFreeDate(), counts: new Array(6).fill(0) });
+      state.active = state.days.length - 1;
+      renderAll();
+      allocate();
+      setTimeout(() => $('dayDate').focus(), 0);
+    });
+    box.appendChild(add);
+  }
+
+  // ---------- 当天面板 ----------
+  function renderPanel(){
+    const day = state.days[state.active];
+    if (!day) return;
+    $('dayDate').value = day.date || '';
+    $('dayWeek').textContent = weekdayOf(day.date);
+    const dayTotal = day.counts.reduce((a,b)=>a+b,0);
+    $('daySum').innerHTML = '本日 <b>' + dayTotal + '</b> 张';
+
+    const box = $('slots');
+    box.innerHTML = '';
+    state.slots.forEach((sl, i) => {
+      const el = document.createElement('div');
+      el.className = 'slot' + (day.counts[i] ? ' has' : '') + (slotValid(i) ? '' : ' bad');
+      el.innerHTML =
+        '<div class="t">' +
+          '<input class="n" data-i="' + i + '" data-k="sh" type="number" min="0" max="23" value="' + pad(sl.sh) + '">' +
+          '<span class="c">:</span>' +
+          '<input class="n" data-i="' + i + '" data-k="sm" type="number" min="0" max="59" value="' + pad(sl.sm) + '">' +
+          '<span class="dash">–</span>' +
+          '<input class="n" data-i="' + i + '" data-k="eh" type="number" min="0" max="23" value="' + pad(sl.eh) + '">' +
+          '<span class="c">:</span>' +
+          '<input class="n" data-i="' + i + '" data-k="em" type="number" min="0" max="59" value="' + pad(sl.em) + '">' +
+        '</div>' +
+        '<div class="stepper">' +
+          '<button data-i="' + i + '" data-d="-1">−</button>' +
+          '<input type="number" min="0" max="200" value="' + day.counts[i] + '" data-i="' + i + '">' +
+          '<button data-i="' + i + '" data-d="1">＋</button>' +
+        '</div>';
+      box.appendChild(el);
+    });
+
+    box.querySelectorAll('input.n').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const i = +inp.dataset.i, k = inp.dataset.k;
+        const max = (k === 'sh' || k === 'eh') ? 23 : 59;
+        let v = parseInt(inp.value, 10);
+        if (isNaN(v)) v = state.slots[i][k];
+        v = Math.max(0, Math.min(max, v));
+        inp.value = pad(v);
+        state.slots[i][k] = v;
+        renderPanel();
+        allocate();
+      });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+      inp.addEventListener('focus', () => inp.select());
+    });
+
+    box.querySelectorAll('.stepper button').forEach(b => {
+      b.addEventListener('click', () => {
+        const i = +b.dataset.i, d = +b.dataset.d;
+        day.counts[i] = Math.max(0, Math.min(200, day.counts[i] + d));
+        renderPanel(); allocate();
+      });
+    });
+    box.querySelectorAll('.stepper input').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const i = +inp.dataset.i;
+        let v = parseInt(inp.value, 10);
+        if (isNaN(v) || v < 0) v = 0;
+        if (v > 200) v = 200;
+        day.counts[i] = v;
+        renderPanel(); allocate();
+      });
+    });
+  }
+
+  $('dayDate').addEventListener('change', () => {
+    const day = state.days[state.active];
+    day.date = $('dayDate').value;
+    renderTabs(); renderPanel(); allocate();
+  });
+
+  // ---------- 分配 ----------
+  function shuffle(a){
+    for (let i = a.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function allocate(){
+    state.items = [];
+    if (!state.photos.length){ renderPreview(); updateSummary(); return; }
+    const pool = shuffle(state.photos.slice());
+    let pi = 0;
+    state.days.forEach((day, di) => {
+      if (!day.date) return;
+      day.counts.forEach((count, si) => {
+        const a = slotStartMin(si), b = slotEndMin(si);
+        if (b <= a) return;
+        const span = b - a;
+        const used = new Set();
+        const times = [];
+        for (let k = 0; k < count && k < span; k++){
+          let m, guard = 0;
+          do { m = a + Math.floor(Math.random()*span); guard++; } while (used.has(m) && guard < 500);
+          used.add(m); times.push(m);
+        }
+        times.sort((x,y)=>x-y);
+        times.forEach(m => {
+          if (pi >= pool.length) return;
+          state.items.push({
+            dayIndex: di,
+            date: day.date,
+            time: pad(Math.floor(m/60)) + ':' + pad(m%60),
+            photo: pool[pi++]
+          });
+        });
+      });
+    });
+    renderPreview();
+    updateSummary();
+  }
+
+  function slotStartMin(i){ const s = state.slots[i]; return s.sh*60 + s.sm; }
+  function slotEndMin(i){ const s = state.slots[i]; return s.eh*60 + s.em; }
+  function slotValid(i){ return slotEndMin(i) > slotStartMin(i); }
+
+  function totalNeeded(){
+    return state.days.reduce((s, d) => s + d.counts.reduce((a,b)=>a+b,0), 0);
+  }
+
+  function validation(){
+    const missing = state.days.filter(d => !d.date).length;
+    const dates = state.days.map(d => d.date).filter(Boolean);
+    const dup = dates.length !== new Set(dates).size;
+    const total = totalNeeded();
+    const avail = state.photos.length;
+    const notes = [];
+    const badSlots = [];
+    for (let i = 0; i < state.slots.length; i++) if (!slotValid(i)) badSlots.push(i + 1);
+    if (badSlots.length) notes.push('第 ' + badSlots.join('、') + ' 个时段的结束时间要晚于开始时间');
+    if (missing) notes.push('还有 ' + missing + ' 天没有填日期');
+    if (dup) notes.push('有重复的日期，请改一下');
+    if (!missing && !dup && total > avail){
+      notes.push('照片只有 <b>' + avail + '</b> 张，现在一共要 <b>' + total + '</b> 张，还差 <b>' + (total - avail) + '</b> 张 —— 请调小数量，或往「原」文件夹里再放些照片');
+    }
+    return { missing, dup, total, avail, notes, ok: !badSlots.length && !missing && !dup && total > 0 && total <= avail && avail > 0 };
+  }
+
+  function updateSummary(){
+    const v = validation();
+    const dayCount = state.days.length;
+    $('summary').innerHTML = '共 <b>' + dayCount + '</b> 天 · <b>' + v.total + '</b> 张 · 照片 <b>' + v.avail + '</b> 张';
+
+    const box = $('notice'), txt = $('noticeText');
+    if (v.notes.length){
+      txt.innerHTML = v.notes.join('；');
+      box.classList.add('on');
+    } else {
+      box.classList.remove('on');
+      txt.innerHTML = '';
+    }
+    $('generate').disabled = !v.ok || state.busy;
+  }
+
+  // ---------- 预览 ----------
+  const imgCache = new Map();
+  function loadImage(url){
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('这张图片解码不了（可能是 HEIC 或文件损坏）：' + decodeURIComponent(url).split('name=').pop()));
+      img.src = url;
+    });
+  }
+  function cachedImage(url){
+    if (!imgCache.has(url)){
+      const p = loadImage(url);
+      p.catch(() => imgCache.delete(url));
+      imgCache.set(url, p);
+    }
+    return imgCache.get(url);
+  }
+
+  function renderPreview(){
+    const box = $('pvbox'), meta = $('pvmeta');
+    const day = state.days[state.active];
+    const first = state.items.find(it => it.dayIndex === state.active);
+    if (!first){
+      box.innerHTML = '<div class="ph">' + (day && day.date ? '这一天的张数还是 0' : '先填个日期，再填张数') + '</div>';
+      meta.innerHTML = day && day.date ? '日期：' + day.date + ' ' + weekdayOf(day.date) : '';
+      return;
+    }
+    box.innerHTML = '';
+    const cv = document.createElement('canvas');
+    box.appendChild(cv);
+    drawPreview(cv, first);
+    meta.innerHTML = '日期：<b>' + first.date + '</b> ' + weekdayOf(first.date) +
+                     '<br>时间：<b>' + first.time + '</b>' +
+                     '<br>照片：' + first.photo.name;
+  }
+
+  async function drawPreview(canvas, item){
+    try{
+      const img = await cachedImage(item.photo.url);
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+      const k = Math.min(1, 520 / iw);
+      canvas.width = Math.round(iw * k);
+      canvas.height = Math.round(ih * k);
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      await WM.pinReady;
+      const d = WM.formatDate(item.date);
+      WM.drawWatermark(ctx, canvas.width, canvas.height,
+        { time:item.time, date:d.date, weekday:d.weekday, blur:0, cornerBlur:state.blur });
+    }catch(e){
+      console.warn(e);
+      const box = $('pvbox');
+      box.innerHTML = '<div class="ph">预览失败：' + ((e && e.message) || e) + '</div>';
+    }
+  }
+
+  // ---------- 生成 ----------
+  $('generate').addEventListener('click', generate);
+  $('reshuffle').addEventListener('click', () => { if (!state.busy){ allocate(); toast('已重新随机'); } });
+
+  async function generate(){
+    if (state.busy) return;
+    const v = validation();
+    if (!v.ok){ toast(v.notes[0] ? v.notes[0].replace(/<[^>]+>/g,'') : '还不能生成'); return; }
+
+    state.busy = true;
+    $('generate').disabled = true;
+    $('bar').classList.add('on');
+    const total = state.items.length;
+    let done = 0, failed = 0;
+    setProgress(0, total);
+
+    const outDir = $('outPath').value.trim();
+    state.outDir = outDir;
+    const seen = new Map();
+    const usedPhotos = [];
+    const errors = [];
+
+    try{
+      for (const item of state.items){
+        try{
+          const img = await loadImage(item.photo.url);
+          const iw = img.naturalWidth || img.width;
+          const ih = img.naturalHeight || img.height;
+          const cv = document.createElement('canvas');
+          cv.width = iw; cv.height = ih;
+          const ctx = cv.getContext('2d', {alpha:false});
+          ctx.drawImage(img, 0, 0, iw, ih);
+          img.src = '';
+
+          await WM.pinReady;
+          const d = WM.formatDate(item.date);
+          WM.drawWatermark(ctx, cv.width, cv.height,
+            { time:item.time, date:d.date, weekday:d.weekday, blur:0, cornerBlur:state.blur });
+
+          const blob = await encodeJpeg(cv, 0.95);
+          cv.width = cv.height = 0;
+
+          const stamp = isoOf(item.date);
+          const stem = item.photo.name.replace(/\.[^.]+$/, '');
+          let name = stamp + '_' + item.time.replace(':','') + '_' + stem + '.jpg';
+          if (seen.has(name)){ const n = seen.get(name)+1; seen.set(name, n); name = name.replace(/\.jpg$/, '_' + n + '.jpg'); }
+          else seen.set(name, 1);
+
+          const res = await fetch('/api/save?dir=' + enc(outDir + '/' + stamp) + '&name=' + enc(name), {
+            method: 'POST', body: blob
+          });
+          if (!res.ok) throw new Error('写入失败');
+          if (!usedPhotos.includes(item.photo.path)) usedPhotos.push(item.photo.path);
+          done++;
+        }catch(e){
+          console.error(e);
+          if (errors.length < 3) errors.push((item.photo && item.photo.name) + '：' + (e && e.message ? e.message : e));
+          failed++;
+        }
+        setProgress(done + failed, total);
+        await new Promise(r => setTimeout(r, 0));
+      }
+
+      setProgress(total, total);
+
+      // 把用过的原图移走
+      let moved = 0;
+      const doMove = $('doMove').checked;
+      const dstDir = $('donePath').value.trim();
+      if (doMove && usedPhotos.length && dstDir){
+        try{
+          const r = await fetch('/api/move', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ src: state.inDir, dst: dstDir, paths: usedPhotos })
+          });
+          const j = await r.json();
+          if (j.ok) moved = j.moved;
+          else toast('原图移动失败：' + (j.error || '未知错误'));
+        }catch(e){ toast('原图移动失败：' + e.message); }
+      }
+
+      $('outInfo').innerHTML = '已写入 ' + done + ' 张 · <a href="#" id="reveal">打开文件夹</a>';
+      $('outInfo').className = 'hint ok';
+      const link = $('reveal');
+      if (link) link.addEventListener('click', ev => {
+        ev.preventDefault();
+        api('/api/reveal?dir=' + enc(outDir)).catch(()=>{});
+      });
+
+      if (failed){
+        const box = $('notice'), txt = $('noticeText');
+        txt.innerHTML = '有 ' + failed + ' 张没生成成功：' + errors.map(x => '<br>' + x).join('');
+        box.classList.add('on');
+      }
+      const parts = ['完成：' + done + ' 张已写入'];
+      if (!failed) parts.push('已重置');
+      if (failed) parts.push(failed + ' 张失败');
+      if (moved) parts.push('已移走 ' + moved + ' 张原图');
+      toast(parts.join('，'));
+
+      if (moved) await scan();
+
+      // 生成成功就整个重置，避免手滑再点一次、重复出一批
+      if (!failed){
+        state.days = [{ date: todayISO(), counts: new Array(6).fill(0) }];
+        state.active = 0;
+        renderAll();
+        allocate();
+      }
+    }catch(e){
+      toast('出错了：' + (e && e.message ? e.message : e));
+    }finally{
+      state.busy = false;
+      updateSummary();
+      setTimeout(() => $('bar').classList.remove('on'), 1000);
+    }
+  }
+
+  function encodeJpeg(cv, quality){
+    return new Promise((resolve, reject) => {
+      let settled = false, timer = null;
+      const done = (v, isErr) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        isErr ? reject(v) : resolve(v);
+      };
+      timer = setTimeout(() => {
+        try { done(cv.toDataURL('image/jpeg', quality)); } catch(e){ done(e, true); }
+      }, 10000);
+      try{
+        cv.toBlob(b => {
+          if (b) return done(b);
+          try { done(cv.toDataURL('image/jpeg', quality)); } catch(e){ done(e, true); }
+        }, 'image/jpeg', quality);
+      }catch(e){ done(e, true); }
+    });
+  }
+
+  function setProgress(done, total){
+    $('fill').style.width = (total ? (done/total*100) : 0) + '%';
+    $('barText').textContent = '生成中 ' + done + ' / ' + total;
+  }
+
+  // ---------- 杂项 ----------
+  let toastTimer;
+  function toast(msg){
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('on'), 3000);
+  }
+
+  function renderAll(){ renderTabs(); renderPanel(); updateSummary(); }
+
+  $('pickFiles').addEventListener('click', async () => {
+    const btn = $('pickFiles');
+    btn.disabled = true;
+    try { await pickPhotos(); } finally { btn.disabled = false; }
+  });
+
+  document.querySelectorAll('button.pick').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try { await pickFolder(btn.dataset.target, btn.dataset.kind || 'dir'); }
+      finally { btn.disabled = false; }
+    });
+  });
+
+  $('rescan').addEventListener('click', scan);
+  $('inPath').addEventListener('change', () => { scan(); savePrefs(); });
+  $('inPath').addEventListener('keydown', e => { if (e.key === 'Enter') scan(); });
+  $('outPath').addEventListener('change', () => { state.outDir = $('outPath').value.trim(); savePrefs(); });
+  $('donePath').addEventListener('change', savePrefs);
+  $('blur').addEventListener('input', () => {
+    state.blur = parseFloat($('blur').value);
+    $('blurVal').textContent = (+state.blur).toFixed(1);
+    savePrefs();
+    renderPreview();
+  });
+
+  state.days = [{ date: todayISO(), counts: new Array(6).fill(0) }];
+  renderAll();
+  boot();
+})();
+</script>
+</body>
+</html>

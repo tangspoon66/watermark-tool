@@ -1,0 +1,4 @@
+设置.json
+*.bak
+*.bak-*
+.DS_Store
